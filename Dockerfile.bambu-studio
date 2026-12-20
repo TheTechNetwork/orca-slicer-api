@@ -140,6 +140,8 @@ ENV NODE_ENV=production
 ENV SLICER_FLAVOR=bambu
 # Bundled BBL profiles live under the same path inside BambuStudio.
 ENV BUNDLED_PROFILES_PATH=/app/squashfs-root/resources/profiles/BBL
+ENV ORCASLICER_RESOURCES_PATH=/app/squashfs-root/resources
+ENV SYSTEM_PROFILE_PATH=/config/system-profiles
 
 # fork: home-operations/containers conventions. Rootless as nobody:nogroup
 # (65534), one config volume at /config, catatonit as init. Runs with a

@@ -19,6 +19,10 @@ jobs:
   test:
     name: E2E Test (${{ matrix.slicer.label }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        orca_version: ['2.3.0', '2.4.0', '2.4.2']
 
     # Matrix runs the e2e suite against both supported slicers. Tests that
     # depend on a specific slicer's BBL profile set (e.g. the bundle suite,

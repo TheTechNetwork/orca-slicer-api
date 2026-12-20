@@ -5,6 +5,7 @@ import os from "os";
 import path from "path";
 import { randomUUID } from "crypto";
 import { AppError } from "./error";
+import { getStepUnsupportedMessage, isStepFile, isStepSupported } from "../utils/orca-version";
 import {
   MAX_BUNDLE_UPLOAD_BYTES,
   MAX_JSON_UPLOAD_BYTES,
@@ -202,6 +203,11 @@ export const uploadModel = multer({
         )
       );
     }
+
+    if (isStepFile(file.originalname) && !isStepSupported()) {
+      return cb(new AppError(400, getStepUnsupportedMessage()));
+    }
+
     cb(null, true);
   },
   limits: { fileSize: MAX_MODEL_UPLOAD_BYTES },
@@ -231,6 +237,10 @@ export const uploadFullPrint = multer({
             "Invalid file type. Only STL and 3MF files are allowed."
           )
         );
+      }
+
+      if (isStepFile(file.originalname) && !isStepSupported()) {
+        return cb(new AppError(400, getStepUnsupportedMessage()));
       }
 
       return cb(null, true);

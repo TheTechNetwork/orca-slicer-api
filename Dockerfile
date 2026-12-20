@@ -95,6 +95,7 @@ RUN npm run build
 RUN npm prune --omit=dev
 
 FROM ubuntu:24.04
+ARG ORCA_VERSION
 
 # NodeSource's nodejs package bundles npm and corepack. The image runs only
 # "node app/dist/index.js", so they come out: less to scan and to patch
@@ -110,7 +111,7 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends \
 	nodejs catatonit \
 	libgl1 libgl1-mesa-dri libegl1 libopengl0 libglu1-mesa \
-	libsm6 libice6 libmspack0 \
+	libsm6 libice6 libmspack0t64 \
 	libgtk-3-0 \
 	libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
 	libwebkit2gtk-4.1-0 \
@@ -128,6 +129,9 @@ COPY --from=build /app/bundled-profiles /app/bundled-profiles
 ENV PORT=3000
 ENV ORCASLICER_PATH=/app/squashfs-root/AppRun
 ENV BUNDLED_PROFILES_PATH=/app/bundled-profiles/BBL
+ENV ORCASLICER_VERSION=${ORCA_VERSION}
+ENV ORCASLICER_RESOURCES_PATH=/app/squashfs-root/resources
+ENV SYSTEM_PROFILE_PATH=/config/system-profiles
 ENV DATA_PATH=/config
 ENV NODE_ENV=production
 # Which slicer this image wraps. The wrapper itself is slicer-agnostic;

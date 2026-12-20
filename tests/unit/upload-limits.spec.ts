@@ -26,7 +26,7 @@ async function appWithLimits(
   // The caps are module-level constants, so a fresh import is what makes a
   // different limit observable.
   vi.resetModules();
-  const { configureApp } = await import("../../src/index");
+  const { configureApp } = await import("../../src/app");
   return supertest(configureApp());
 }
 

@@ -17,7 +17,7 @@ let outside: string;
 
 async function app(): Promise<ReturnType<typeof supertest>> {
   vi.resetModules();
-  const { configureApp } = await import("../../src/index");
+  const { configureApp } = await import("../../src/app");
   return supertest(configureApp());
 }
 

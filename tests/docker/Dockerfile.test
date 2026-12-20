@@ -48,7 +48,9 @@ ENV NODE_ENV=test
 ENV SLICER_FLAVOR=orca
 ENV DATA_PATH=/tmp/data
 ENV OUTPUT_PATH=/tmp/output
+ENV ORCASLICER_RESOURCES_PATH=/app/squashfs-root/resources
+ENV ORCASLICER_VERSION=${ORCA_VERSION}
 
-RUN mkdir -p /tmp/data /tmp/output
+RUN mkdir -p /tmp/output
 
 CMD ["npm", "run", "test:e2e"]
