@@ -14,31 +14,31 @@
   "license": "AGPL-3.0-or-later",
   "dependencies": {
     "archiver": "^8.0.0",
-    "cors": "^2.8.5",
-    "express": "^5.1.0",
-    "multer": "^2.1.1",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
     "swagger-ui-express": "^5.0.1",
-    "unzipper": "^0.12.3"
+    "unzipper": "^0.12.5"
   },
   "type": "module",
   "devDependencies": {
-    "@eslint/js": "^9.26.0",
+    "@eslint/js": "^10.0.1",
     "@types/archiver": "^8.0.0",
     "@types/cors": "^2.8.19",
-    "@types/express": "^5.0.1",
-    "@types/multer": "^1.4.12",
-    "@types/node": "^22.15.17",
-    "@types/supertest": "^6.0.3",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "@types/supertest": "^7.2.1",
     "@types/swagger-ui-express": "^4.1.8",
     "@types/unzipper": "^0.10.11",
-    "eslint": "^9.26.0",
-    "globals": "^16.1.0",
-    "supertest": "^7.1.4",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "supertest": "^7.3.2",
     "tsc-esm-fix": "^3.1.2",
-    "tsx": "^4.19.4",
-    "typescript": "^5.8.3",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^4.0.16"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "readdir-glob": "^4.0.0"

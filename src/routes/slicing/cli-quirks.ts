@@ -189,7 +189,7 @@ export async function applyBambuCliQuirks(
   if (!bambuCliQuirksApply(flavor ?? process.env.SLICER_FLAVOR) || !inPath.toLowerCase().endsWith(".3mf")) {
     return null;
   }
-  let legacyUnstamped = false;
+  let legacyUnstamped: boolean;
   try {
     const legacy = await stampLegacyBambuProject(inPath, { stamp: processLoaded });
     if (legacy.stamped) {
