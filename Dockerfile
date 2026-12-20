@@ -103,6 +103,13 @@ ENV NODE_ENV=production
 # tests use this to skip coverage that only applies to one of them.
 ENV SLICER_FLAVOR=orca
 
+# fork: run as an unprivileged user. /app/data is where profiles and bundles
+# are stored; mount a volume there to keep them.
+RUN useradd --create-home --uid 10001 --user-group slicer \
+	&& mkdir -p /app/data \
+	&& chown slicer:slicer /app/data
+USER slicer
+
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

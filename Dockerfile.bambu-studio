@@ -137,6 +137,13 @@ ENV SLICER_FLAVOR=bambu
 # Bundled BBL profiles live under the same path inside BambuStudio.
 ENV BUNDLED_PROFILES_PATH=/app/squashfs-root/resources/profiles/BBL
 
+# fork: run as an unprivileged user. /app/data is where profiles and bundles
+# are stored; mount a volume there to keep them.
+RUN useradd --create-home --uid 10001 --user-group slicer \
+	&& mkdir -p /app/data \
+	&& chown slicer:slicer /app/data
+USER slicer
+
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
