@@ -28,7 +28,7 @@ RUN set -e; \
 	curl -fL --retry 10 --retry-all-errors --retry-delay 30 -o orca.AppImage "$URL"; \
 	SRC_URL="$URL"; \
 	API_URL="https://api.github.com/repos/$( [ "$TARGETARCH" = "arm64" ] && echo kldzj/orca-slicer-arm64 || echo SoftFever/OrcaSlicer )/releases/tags/$( [ "$TARGETARCH" = "arm64" ] && echo v${ORCA_VERSION}-arm64 || echo v${ORCA_VERSION} )"; \
-	PUBLISHED=$(curl -fsSL --retry 10 --retry-all-errors --retry-delay 30 "$API_URL" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=(JSON.parse(d).assets||[]).find(x=>x.browser_download_url===process.argv[1]);process.stdout.write(((a&&a.digest)||"").replace(/^sha256:/,""))})' "$SRC_URL"); \
+	PUBLISHED=$(curl -fsSL --retry 10 --retry-all-errors --retry-delay 30 "$API_URL" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const a=(JSON.parse(d).assets||[]).find(x=>x.name===process.argv[1].split("/").pop());process.stdout.write(((a&&a.digest)||"").replace(/^sha256:/,""))})' "$SRC_URL"); \
 	EXPECTED="${ORCA_SHA256:-$PUBLISHED}"; \
 	if [ -z "$EXPECTED" ]; then echo "ERROR: no SHA-256 for $SRC_URL: GitHub publishes none, and ORCA_SHA256 is unset" >&2; exit 1; fi; \
 	echo "$EXPECTED  orca.AppImage" | sha256sum -c -; \
