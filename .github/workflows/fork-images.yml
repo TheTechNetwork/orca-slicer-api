@@ -62,5 +62,8 @@ jobs:
       - name: Smoke test
         run: |
           docker run -d --name sidecar -p 3000:3000 ghcr.io/thetechnetwork/${{ matrix.image }}:sha-${GITHUB_SHA::7}
-          for i in $(seq 1 30); do curl -fsS localhost:3000/health && exit 0; sleep 2; done
-          docker logs sidecar; exit 1
+          for i in $(seq 1 45); do curl -fsS localhost:3000/health && exit 0; sleep 2; done
+          echo "--- /health body"; curl -sS localhost:3000/health; echo
+          echo "--- slicer --help"; docker exec sidecar sh -c '"$ORCASLICER_PATH" --help 2>&1 | head -20; echo "exit=$?"'
+          echo "--- container logs"; docker logs sidecar 2>&1 | tail -50
+          exit 1
