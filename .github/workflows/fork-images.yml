@@ -85,10 +85,29 @@ jobs:
           docker run -d --name sidecar --read-only --tmpfs /tmp:rw --tmpfs /config:rw,uid=65534,gid=65534 \
             -p 3000:3000 "${IMAGE}@${{ steps.build.outputs.digest }}"
           test "$(docker exec sidecar id -u)" = 65534
-          for i in $(seq 1 60); do curl -fsS localhost:3000/health && exit 0; sleep 2; done
-          echo "--- /health body"; curl -sS localhost:3000/health; echo
-          echo "--- container logs"; docker logs sidecar 2>&1 | tail -50
-          exit 1
+          ok=0
+          for i in $(seq 1 60); do curl -fsS localhost:3000/health && { ok=1; break; }; sleep 2; done
+          if [ "$ok" != 1 ]; then
+            echo "--- /health body"; curl -sS localhost:3000/health; echo
+            echo "--- container logs"; docker logs sidecar 2>&1 | tail -50
+            exit 1
+          fi
+
+      - name: Slice test (real model, real profiles)
+        run: |
+          in=tests/files/input
+          code=$(curl -sS -o out.bin -D headers.txt -w '%{http_code}' -X POST localhost:3000/slice \
+            -F "file=@$in/Cube.stl;type=model/stl" \
+            -F "printerProfile=@$in/printer.json;type=application/json" \
+            -F "presetProfile=@$in/process.json;type=application/json" \
+            -F "filamentProfile=@$in/filament.json;type=application/json")
+          cat headers.txt
+          if [ "$code" != 200 ] || [ ! -s out.bin ] || ! grep -qi '^x-print-time-seconds: [0-9]' headers.txt; then
+            echo "slice failed with HTTP $code"; head -c 2000 out.bin; echo
+            docker logs sidecar 2>&1 | tail -80
+            exit 1
+          fi
+          echo "sliced: $(wc -c < out.bin) bytes"
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v2

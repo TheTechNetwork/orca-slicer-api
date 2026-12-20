@@ -11,6 +11,12 @@ AFKFelix's newer `main` is not merged: the two have diverged across the slicing 
 - **AppImage checksums**: both Dockerfiles check the downloaded OrcaSlicer / Bambu Studio AppImage
   against the SHA-256 GitHub publishes for the release asset (matched by file name), or a pinned
   `ORCA_SHA256` / `BAMBU_SHA256` build arg, before unpacking it.
+- **Bundled CPython**: OrcaSlicer 2.5.3 ships CPython 3.12.13, linked into the slicer, with critical
+  and high CVEs. The image replaces it with python-build-standalone 3.12.16 (same ABI, checked
+  against the release's `SHA256SUMS`, tcl/tk dropped). Verified by slicing the test cube before and
+  after: identical output size and print estimate.
+- **Bambu Studio web pages**: `resources/web` (GUI-only setup guide and plugin UI, with two vendored
+  copies of swiper 7.2.0, GHSA-hmx5-qpq5-p643) is removed; the CLI never loads it.
 - **Stored-profile names** in slice requests (`printer`, `preset`, `filament`, `filaments`) must be
   letters and digits, the same rule the profile routes use when saving. Before this, `../` in a
   slice request could read any `.json` file the process could see.
@@ -24,7 +30,8 @@ AFKFelix's newer `main` is not merged: the two have diverged across the slicing 
   typescript-eslint. `npm audit` reports 0 vulnerabilities.
 - **Images**: `.github/workflows/fork-images.yml` builds `ghcr.io/thetechnetwork/orca-slicer-api`
   and `ghcr.io/thetechnetwork/bambu-studio-api` (linux/amd64; neither slicer ships an official arm64
-  build) on every push to `main` and smoke-tests `/health` read-only and rootless.
+  build) on every push to `main` smoke-tests `/health` read-only and rootless, then slices `tests/files/input/Cube.stl` with real
+  profiles and checks the response carries G-code and a print-time estimate.
 - **Renovate**: `renovate.json` extends the shared `github>unabandoned/renovate-config` preset.
 
 ## Security review (2026-12-20)
