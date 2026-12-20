@@ -64,6 +64,10 @@ RUN set -e; \
     chmod +x bambu.AppImage; \
     ./bambu.AppImage --appimage-extract > /dev/null; \
     rm bambu.AppImage; \
+    # fork: the bundled web pages (setup guide, plugin UI) are GUI-only and
+    # carry two vendored copies of swiper 7.2.0 (GHSA-hmx5-qpq5-p643). The
+    # CLI never loads them.
+    rm -rf squashfs-root/resources/web; \
     chmod -R a+rX squashfs-root; \
     if [ -n "$(find squashfs-root -type d ! -perm -o=rx)" ]; then \
         echo "ERROR: squashfs-root has directories other users cannot enter" >&2; \
