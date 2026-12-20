@@ -1097,6 +1097,16 @@ async function materializeProfile(
     }
     isUserUpload = false;
   } else if (args.diskName) {
+    // fork: stored profiles are saved under letters-and-digits names only
+    // (profiles/route.ts validateName), so anything else is refused before
+    // it becomes a path. Without this, `../` in a slice request could read
+    // any .json file the process can see.
+    if (!/^[a-zA-Z0-9]+$/.test(args.diskName)) {
+      throw new AppError(
+        400,
+        `Invalid ${args.category} profile name "${args.diskName}": only letters and numbers are allowed`,
+      );
+    }
     const diskPath = path.join(
       args.diskBase,
       args.diskCategoryDir,
