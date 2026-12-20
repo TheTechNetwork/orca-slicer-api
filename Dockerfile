@@ -45,6 +45,37 @@ RUN set -e; \
 	exit 1; \
 	fi
 
+# fork: OrcaSlicer 2.5.3 bundles CPython 3.12.13, which links into the slicer
+# (bin/orca-slicer -> lib/python/lib/libpython3.12.so.1.0) and carries
+# critical and high CVEs fixed in later 3.12 releases. Replace it with a
+# python-build-standalone build of the same minor version, checked against the
+# release's SHA256SUMS. Same ABI, so the slicer loads it unchanged; tcl/tk are
+# dropped because nothing here uses tkinter.
+# renovate: datasource=github-releases depName=astral-sh/python-build-standalone
+ARG PBS_TAG=20261215
+ARG PYTHON_VERSION=3.12.16
+RUN set -e; \
+	if [ "$TARGETARCH" = "arm64" ]; then PBS_ARCH=aarch64; else PBS_ARCH=x86_64; fi; \
+	ASSET="cpython-${PYTHON_VERSION}+${PBS_TAG}-${PBS_ARCH}-unknown-linux-gnu-install_only.tar.gz"; \
+	BASE="https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_TAG}"; \
+	curl -fsSL --retry 10 --retry-all-errors --retry-delay 30 -o SHA256SUMS "$BASE/SHA256SUMS"; \
+	curl -fsSL --retry 10 --retry-all-errors --retry-delay 30 -o pbs.tar.gz "$BASE/$(echo "$ASSET" | sed 's/+/%2B/')"; \
+	EXPECTED=$(awk -v a="$ASSET" '$2 == a { print $1 }' SHA256SUMS); \
+	if [ -z "$EXPECTED" ]; then echo "ERROR: $ASSET is not in SHA256SUMS of $PBS_TAG" >&2; exit 1; fi; \
+	echo "$EXPECTED  pbs.tar.gz" | sha256sum -c -; \
+	mkdir pbs && tar -xzf pbs.tar.gz -C pbs; \
+	rm -rf pbs/python/lib/tcl* pbs/python/lib/tk* pbs/python/lib/itcl* pbs/python/lib/thread* \
+		pbs/python/lib/libtcl* pbs/python/lib/python3.12/tkinter pbs/python/lib/python3.12/lib-dynload/_tkinter*; \
+	test -f squashfs-root/lib/python/lib/libpython3.12.so.1.0; \
+	rm -rf squashfs-root/lib/python; \
+	mv pbs/python squashfs-root/lib/python; \
+	if [ -f squashfs-root/lib/orca-runtime/libpython3.12.so.1.0 ]; then \
+	cp -f squashfs-root/lib/python/lib/libpython3.12.so.1.0 squashfs-root/lib/orca-runtime/libpython3.12.so.1.0; \
+	fi; \
+	rm -rf pbs pbs.tar.gz SHA256SUMS; \
+	chmod -R a+rX squashfs-root/lib/python; \
+	squashfs-root/lib/python/bin/python3 --version | grep -qx "Python ${PYTHON_VERSION}"
+
 # The profile resolver's JSON tree (OrcaSlicer 2.5.0+ ships binary preset
 # caches only; see the script).
 COPY scripts/fetch-bundled-profiles.sh /tmp/
