@@ -17,7 +17,7 @@
 # Uses the Ubuntu 22.04 AppImage (Fedora was dropped upstream after
 # v02.06.x); see Dockerfile.bambu-studio for the asset-resolution rationale.
 
-FROM ubuntu:22.04
+FROM ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
 
 ARG BAMBU_VERSION=02.09.01.70
 ARG TARGETARCH

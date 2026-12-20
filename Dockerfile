@@ -1,4 +1,4 @@
-FROM node:26-trixie AS build
+FROM node:26-trixie@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS build
 
 ARG ORCA_VERSION=2.5.3
 ARG TARGETARCH
@@ -94,7 +94,7 @@ RUN npm run build
 # production dependencies alone (bambuddy#3530).
 RUN npm prune --omit=dev
 
-FROM ubuntu:24.04
+FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 ARG ORCA_VERSION
 
 # NodeSource's nodejs package bundles npm and corepack. The image runs only

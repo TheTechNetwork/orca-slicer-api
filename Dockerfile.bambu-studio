@@ -24,7 +24,7 @@
 # URL at build time via the GitHub releases API. One unauthenticated call
 # per build; the public rate limit (60/hr per IP) is fine in practice.
 
-FROM node:26-trixie AS build
+FROM node:26-trixie@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS build
 
 ARG BAMBU_VERSION=02.09.02.65
 ARG TARGETARCH
@@ -88,7 +88,7 @@ RUN npm run build
 # production dependencies alone (bambuddy#3530).
 RUN npm prune --omit=dev
 
-FROM ubuntu:22.04
+FROM ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
 
 # webkit2gtk-4.1 is the right ABI line. BambuStudio's "ubuntu-22.04" AppImage
 # variant dynamically links against `libwebkit2gtk-4.1.so.0` starting with

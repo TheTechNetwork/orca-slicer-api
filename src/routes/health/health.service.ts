@@ -11,6 +11,13 @@ export interface HealthCheck {
       version?: string;
       error?: string;
     };
+    dataPath: {
+      accessible: boolean;
+      error?: string;
+    };
+    // Informational: the system-profile index backs name lookups only. The
+    // upload-based slicing Bambuddy uses works without it, and OrcaSlicer
+    // 2.5+ ships its profiles packed, which the index cannot read.
     systemProfilePath: {
       accessible: boolean;
       error?: string;
@@ -34,6 +41,9 @@ export async function checkHealth(): Promise<HealthCheck> {
   const checks: HealthCheck["checks"] = {
     orcaslicer: {
       available: false,
+    },
+    dataPath: {
+      accessible: false,
     },
     systemProfilePath: {
       accessible: false,
@@ -76,6 +86,15 @@ export async function checkHealth(): Promise<HealthCheck> {
   }
 
   try {
+    const dataPath = process.env.DATA_PATH || path.join(process.cwd(), "data");
+    await fs.access(dataPath, fs.constants.R_OK | fs.constants.W_OK);
+    checks.dataPath.accessible = true;
+  } catch (error) {
+    checks.dataPath.accessible = false;
+    checks.dataPath.error = messageOf(error);
+  }
+
+  try {
     const systemProfilePath =
       process.env.SYSTEM_PROFILE_PATH ||
       path.join(process.cwd(), "system-profiles");
@@ -88,7 +107,7 @@ export async function checkHealth(): Promise<HealthCheck> {
   }
 
   const status =
-    checks.orcaslicer.available && checks.systemProfilePath.accessible
+    checks.orcaslicer.available && checks.dataPath.accessible
       ? "healthy"
       : "unhealthy";
 
