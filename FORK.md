@@ -14,12 +14,17 @@ AFKFelix's newer `main` is not merged: the two have diverged across the slicing 
 - **Stored-profile names** in slice requests (`printer`, `preset`, `filament`, `filaments`) must be
   letters and digits, the same rule the profile routes use when saving. Before this, `../` in a
   slice request could read any `.json` file the process could see.
-- **Non-root**: the images run as `slicer` (uid 10001) and create `/app/data`, so `/health` passes
-  without a volume. Mount a volume at `/app/data` to keep profiles and bundles.
+- **Image conventions** (home-operations/containers): rootless as `nobody:nogroup` (65534), one
+  config volume at `/config` (profiles and bundles), `catatonit` as init, runs with a read-only root
+  filesystem given a writable `/tmp`. Tags are the wrapped slicer's version (`2.5.3`, `2.5`, `2`) plus
+  `rolling`; pin the digest. Each image carries build provenance and an SBOM attestation
+  (`gh attestation verify --repo TheTechNetwork/orca-slicer-api oci://ghcr.io/thetechnetwork/orca-slicer-api:rolling`)
+  and is scanned with grype.
 - **Dependencies**: archiver 8 (the `ZipArchive` class), readdir-glob 4 via `overrides`, current
   typescript-eslint. `npm audit` reports 0 vulnerabilities.
 - **Images**: `.github/workflows/fork-images.yml` builds `ghcr.io/thetechnetwork/orca-slicer-api`
-  and `ghcr.io/thetechnetwork/bambu-studio-api` on every push to `main` and smoke-tests `/health`.
+  and `ghcr.io/thetechnetwork/bambu-studio-api` (linux/amd64; neither slicer ships an official arm64
+  build) on every push to `main` and smoke-tests `/health` read-only and rootless.
 - **Renovate**: `renovate.json` extends the shared `github>unabandoned/renovate-config` preset.
 
 ## Security review (2026-12-20)

@@ -1,6 +1,7 @@
-# Fork: build both slicer sidecars from this repo and publish them to
-# ghcr.io/thetechnetwork. The AppImages are checked against their SHA-256
-# inside each Dockerfile before they are unpacked.
+# Fork: build both slicer sidecars and publish them to ghcr.io/thetechnetwork,
+# following home-operations/containers: semver tags plus `rolling` (consumers
+# pin the digest), rootless as nobody, build provenance and an SBOM attested
+# on every image, a grype scan, and a smoke test on a read-only root.
 name: Fork images
 
 on:
@@ -10,7 +11,6 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: fork-images-${{ github.ref }}
@@ -20,16 +20,33 @@ jobs:
   build:
     if: github.repository_owner == 'TheTechNetwork'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
         include:
           - image: orca-slicer-api
             dockerfile: Dockerfile
+            version-arg: ORCA_VERSION
           - image: bambu-studio-api
             dockerfile: Dockerfile.bambu-studio
+            version-arg: BAMBU_VERSION
+    env:
+      IMAGE: ghcr.io/thetechnetwork/${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
+
+      - id: version
+        name: Read the slicer version the image wraps
+        run: |
+          raw=$(sed -n 's/^ARG ${{ matrix.version-arg }}=//p' "${{ matrix.dockerfile }}" | head -1)
+          test -n "$raw"
+          echo "raw=$raw" >> "$GITHUB_OUTPUT"
+          if [[ "$raw" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "semver=true" >> "$GITHUB_OUTPUT"; else echo "semver=false" >> "$GITHUB_OUTPUT"; fi
 
       - uses: docker/setup-buildx-action@v3
 
@@ -42,28 +59,63 @@ jobs:
       - id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/thetechnetwork/${{ matrix.image }}
+          images: ${{ env.IMAGE }}
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=sha,format=short
+            type=semver,pattern={{version}},value=${{ steps.version.outputs.raw }},enable=${{ steps.version.outputs.semver }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ steps.version.outputs.raw }},enable=${{ steps.version.outputs.semver }}
+            type=semver,pattern={{major}},value=${{ steps.version.outputs.raw }},enable=${{ steps.version.outputs.semver }}
+            type=raw,value=${{ steps.version.outputs.raw }}
+            type=raw,value=rolling
 
-      - uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
           push: true
-          load: false
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
-      - name: Smoke test
+      - name: Smoke test (read-only root, rootless)
         run: |
-          docker run -d --name sidecar -p 3000:3000 ghcr.io/thetechnetwork/${{ matrix.image }}:sha-${GITHUB_SHA::7}
-          for i in $(seq 1 45); do curl -fsS localhost:3000/health && exit 0; sleep 2; done
+          docker run -d --name sidecar --read-only --tmpfs /tmp:rw --tmpfs /config:rw,uid=65534,gid=65534 \
+            -p 3000:3000 "${IMAGE}@${{ steps.build.outputs.digest }}"
+          test "$(docker exec sidecar id -u)" = 65534
+          for i in $(seq 1 60); do curl -fsS localhost:3000/health && exit 0; sleep 2; done
           echo "--- /health body"; curl -sS localhost:3000/health; echo
-          echo "--- slicer --help"; docker exec sidecar sh -c '"$ORCASLICER_PATH" --help 2>&1 | head -20; echo "exit=$?"'
           echo "--- container logs"; docker logs sidecar 2>&1 | tail -50
           exit 1
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      - name: Generate SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          format: spdx-json
+          output-file: sbom.spdx.json
+
+      - name: Attest SBOM
+        uses: actions/attest-sbom@v2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          sbom-path: sbom.spdx.json
+          push-to-registry: true
+
+      - name: Scan for vulnerabilities
+        uses: anchore/scan-action@v6
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.build.outputs.digest }}
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: true

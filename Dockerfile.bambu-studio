@@ -110,7 +110,7 @@ RUN apt-get update \
     && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" | tee /etc/apt/sources.list.d/nodesource.list \
     && apt-get update \
     && apt-get install -y --no-install-recommends \
-       nodejs \
+       nodejs catatonit \
        libgl1 libgl1-mesa-dri libegl1 libopengl0 libglu1-mesa libosmesa6 \
        libsm6 libice6 libmspack0 libsoup2.4-1 \
        libgtk-3-0 \
@@ -129,7 +129,7 @@ ENV PORT=3000
 # `ORCASLICER_PATH` is the wrapper's slicer-binary env var, regardless of
 # which slicer is bundled. Point it at the extracted BambuStudio AppRun.
 ENV ORCASLICER_PATH=/app/squashfs-root/AppRun
-ENV DATA_PATH=/app/data
+ENV DATA_PATH=/config
 ENV NODE_ENV=production
 # Which slicer this image wraps. The wrapper itself is slicer-agnostic;
 # tests use this to skip coverage that only applies to one of them.
@@ -137,16 +137,19 @@ ENV SLICER_FLAVOR=bambu
 # Bundled BBL profiles live under the same path inside BambuStudio.
 ENV BUNDLED_PROFILES_PATH=/app/squashfs-root/resources/profiles/BBL
 
-# fork: run as an unprivileged user. /app/data is where profiles and bundles
-# are stored; mount a volume there to keep them.
-RUN useradd --create-home --uid 10001 --user-group slicer \
-	&& mkdir -p /app/data \
-	&& chown slicer:slicer /app/data
-USER slicer
+# fork: home-operations/containers conventions. Rootless as nobody:nogroup
+# (65534), one config volume at /config, catatonit as init. Runs with a
+# read-only root filesystem given a writable /tmp.
+RUN mkdir -p /config && chown nobody:nogroup /config
+ENV HOME=/config
+USER nobody:nogroup
+WORKDIR /config
+VOLUME ["/config"]
 
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f http://localhost:3000/health || exit 1
 
-CMD ["node", "app/dist/index.js"]
+ENTRYPOINT ["/usr/bin/catatonit", "--"]
+CMD ["node", "/app/dist/index.js"]
