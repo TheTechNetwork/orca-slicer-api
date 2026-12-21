@@ -38,8 +38,12 @@ AFKFelix's newer `main` is not merged: the two have diverged across the slicing 
 
 - No telemetry and no outbound calls at runtime. Build time only: the slicer AppImages, OrcaSlicer's
   profile repo (tagged release), the NodeSource apt repo, npm.
-- **No authentication, and CORS allows any origin.** Run it on `127.0.0.1` only, next to Bambuddy.
+- **No authentication.** Run it on `127.0.0.1` only, next to Bambuddy. CORS is off unless
+  `CORS_ORIGINS` lists origins (upstream allowed any origin).
 - The slicer runs with `spawn` and an argument list, never a shell. Zip bundle import has a
-  path-traversal guard. Multer strips directories from upload filenames.
+  path-traversal guard. Every file-system path built from request data goes through
+  `resolveWithin` (src/utils/safe-path.ts), and upload names are reduced to a plain file name.
+- `/slice` and `/slice-async` are rate-limited per client (`SLICE_RATE_LIMIT`, requests per minute,
+  default 120, `0` turns it off).
 - Open, low priority behind localhost: no cap on the uncompressed size of an imported bundle, and no
   limit on concurrent slices.

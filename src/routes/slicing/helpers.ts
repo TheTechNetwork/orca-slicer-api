@@ -1,7 +1,9 @@
+import os from "os";
 import { promises as fs } from "fs";
 import { resolveProfileInheritance } from "../profiles/inheritance.service";
 import type { Category, SliceMetaData } from "./models";
 import type { ModelSource } from "./slicing.service";
+import { resolveWithin } from "../../utils/safe-path";
 
 /**
  * Adapt a multer upload to what `sliceModel` takes.
@@ -29,7 +31,7 @@ export async function discardUpload(
 ): Promise<void> {
   if (!file.path) return;
   try {
-    await fs.rm(file.path, { force: true });
+    await fs.rm(resolveWithin(os.tmpdir(), file.path), { force: true });
   } catch (error) {
     console.warn(
       `[upload] Could not remove temp upload ${file.path}: ${

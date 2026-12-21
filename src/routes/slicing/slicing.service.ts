@@ -25,7 +25,8 @@ import {
 } from "./profile-resolver";
 import { progressStore, parseProgressLine } from "./progress-store";
 import { applyBambuCliQuirks, bambuCliQuirksApply } from "./cli-quirks";
-import { resolveBundlePresetPath } from "../profiles/bundle.service";
+import { bundlesRoot, resolveBundlePresetPath } from "../profiles/bundle.service";
+import { resolveWithin, safeFileName } from "../../utils/safe-path";
 
 /**
  * Where the model to slice comes from.
@@ -52,12 +53,14 @@ async function placeModelFile(
     await fs.writeFile(inPath, file);
     return;
   }
+  // Uploads are streamed to TMPDIR by middleware/upload.ts.
+  const upload = resolveWithin(os.tmpdir(), file.path);
   try {
-    await fs.rename(file.path, inPath);
+    await fs.rename(upload, inPath);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
-    await fs.copyFile(file.path, inPath);
-    await fs.rm(file.path, { force: true });
+    await fs.copyFile(upload, inPath);
+    await fs.rm(upload, { force: true });
   }
 }
 
@@ -101,7 +104,7 @@ export async function sliceModel(
     await fs.mkdir(inputDir, { recursive: true });
     await fs.mkdir(outputDir, { recursive: true });
 
-    inPath = path.join(inputDir, filename);
+    inPath = resolveWithin(inputDir, safeFileName(filename));
     await placeModelFile(file, inPath);
   } catch (error) {
     throw new AppError(
@@ -1087,7 +1090,7 @@ async function materializeProfile(
     isUserUpload = true;
   } else if (args.directPath) {
     try {
-      raw = await fs.readFile(args.directPath, "utf-8");
+      raw = await fs.readFile(resolveWithin(bundlesRoot(), args.directPath), "utf-8");
     } catch (err) {
       throw new AppError(
         500,
@@ -1107,7 +1110,7 @@ async function materializeProfile(
         `Invalid ${args.category} profile name "${args.diskName}": only letters and numbers are allowed`,
       );
     }
-    const diskPath = path.join(
+    const diskPath = resolveWithin(
       args.diskBase,
       args.diskCategoryDir,
       `${args.diskName}.json`,

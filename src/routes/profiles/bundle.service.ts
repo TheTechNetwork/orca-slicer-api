@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { join, dirname, basename } from "path";
 import { Open } from "unzipper";
 import { AppError } from "../../middleware/error";
+import { resolveWithin } from "../../utils/safe-path";
 
 // BambuStudio's "Export Preset Bundle" → "Printer preset bundle (.bbscfg)"
 // produces a zip containing one printer JSON, N process JSONs, M filament
@@ -44,7 +45,7 @@ function dataRoot(): string {
   return process.env.DATA_PATH || join(process.cwd(), "data");
 }
 
-function bundlesRoot(): string {
+export function bundlesRoot(): string {
   return join(dataRoot(), BUNDLES_DIR);
 }
 
@@ -56,7 +57,7 @@ function bundleDir(id: string): string {
   if (!BUNDLE_ID_RE.test(id)) {
     throw new AppError(400, "Invalid bundle id");
   }
-  return join(bundlesRoot(), id);
+  return resolveWithin(bundlesRoot(), id);
 }
 
 // Deterministic short id derived from the zip's content hash. Re-uploading
@@ -239,7 +240,7 @@ export async function resolveBundlePresetPath(
   category: "printer" | "process" | "filament",
   presetName: string,
 ): Promise<string> {
-  const dir = join(bundleDir(id), category);
+  const dir = resolveWithin(bundleDir(id), category);
   let entries: string[];
   try {
     entries = await fs.readdir(dir);
@@ -253,7 +254,7 @@ export async function resolveBundlePresetPath(
   for (const entry of entries) {
     const stem = entry.replace(/\.json$/i, "");
     if (stem === wanted || stem === `# ${wanted}` || `# ${stem}` === wanted) {
-      return join(dir, entry);
+      return resolveWithin(dir, entry);
     }
   }
   throw new AppError(

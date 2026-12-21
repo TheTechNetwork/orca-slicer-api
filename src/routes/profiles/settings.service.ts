@@ -2,6 +2,7 @@ import { promises as fs } from "fs";
 import { join } from "path";
 import type { Category } from "../slicing/models";
 import { AppError } from "../../middleware/error";
+import { resolveWithin } from "../../utils/safe-path";
 
 const BASE = process.env.DATA_PATH || join(process.cwd(), "data");
 
@@ -28,10 +29,10 @@ export async function saveSetting(
   content: object,
 ) {
   try {
-    const dir = join(BASE, category);
+    const dir = resolveWithin(BASE, category);
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(
-      join(dir, `${name}.json`),
+      resolveWithin(dir, `${name}.json`),
       JSON.stringify(content, null, 2),
       "utf8",
     );
@@ -54,7 +55,7 @@ export async function saveSetting(
  * @throws {AppError} If the directory cannot be read.
  */
 export async function listSettings(category: Category) {
-  const dir = join(BASE, category);
+  const dir = resolveWithin(BASE, category);
   try {
     const files = await fs.readdir(dir);
     return files
@@ -81,7 +82,7 @@ export async function listSettings(category: Category) {
  * @throws {AppError} If the file cannot be read or parsed.
  */
 export async function getSetting(category: Category, name: string) {
-  const filepath = join(BASE, category, `${name}.json`);
+  const filepath = resolveWithin(BASE, category, `${name}.json`);
   let raw: string;
   try {
     raw = await fs.readFile(filepath, "utf8");
@@ -123,7 +124,7 @@ export async function getSetting(category: Category, name: string) {
  * @param name - The name of the setting file (without .json extension).
  */
 export async function deleteSetting(category: Category, name: string) {
-  const filepath = join(BASE, category, `${name}.json`);
+  const filepath = resolveWithin(BASE, category, `${name}.json`);
   try {
     await fs.unlink(filepath);
   } catch (error) {
