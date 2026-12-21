@@ -1,5 +1,23 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>unabandoned/renovate-config"],
-  "forkProcessing": "enabled"
+  "extends": [
+    "github>unabandoned/renovate-config"
+  ],
+  "forkProcessing": "enabled",
+  "packageRules": [
+    {
+      "description": "The slicer AppImages are built for a specific Ubuntu release (OrcaSlicer: 24.04, BambuStudio: 22.04) and link its library versions (e.g. libtiff.so.5). Keep digest updates, never move the release.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "ubuntu"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
+    }
+  ]
 }
