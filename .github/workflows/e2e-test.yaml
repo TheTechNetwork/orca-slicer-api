@@ -9,21 +9,16 @@ on:
       orca_version:
         description: "OrcaSlicer version to test (orcaslicer matrix slot)"
         required: false
-        default: "2.5.0"
+        default: "2.5.3"
       bambu_version:
         description: "BambuStudio version to test (bambu-studio matrix slot)"
         required: false
-        default: "02.09.01.70"
+        default: "02.09.02.65"
 
 jobs:
   test:
     name: E2E Test (${{ matrix.slicer.label }})
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        orca_version: ['2.3.0', '2.4.0', '2.4.2']
-
     # Matrix runs the e2e suite against both supported slicers. Tests that
     # depend on a specific slicer's BBL profile set (e.g. the bundle suite,
     # which feeds an H2D fixture) need the right image — Bambu's set
