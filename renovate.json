@@ -6,7 +6,7 @@
   "forkProcessing": "enabled",
   "packageRules": [
     {
-      "description": "The slicer AppImages are built for a specific Ubuntu release (OrcaSlicer: 24.04, BambuStudio: 22.04) and link its library versions (e.g. libtiff.so.5). Keep digest updates, never move the release.",
+      "description": "The slicer AppImages are built for a specific Ubuntu release (OrcaSlicer 2.5: 26.04, needs FFmpeg 7; BambuStudio 02.09: 22.04, needs libtiff.so.5) and link that release's library versions. Keep digest updates, never move the release.",
       "matchDatasources": [
         "docker"
       ],
