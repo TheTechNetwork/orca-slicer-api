@@ -88,7 +88,7 @@ RUN npm run build
 # production dependencies alone (bambuddy#3530).
 RUN npm prune --omit=dev
 
-FROM ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
 
 # webkit2gtk-4.1 is the right ABI line. BambuStudio's "ubuntu-22.04" AppImage
 # variant dynamically links against `libwebkit2gtk-4.1.so.0` starting with
