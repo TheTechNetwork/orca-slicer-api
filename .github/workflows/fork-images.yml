@@ -33,9 +33,11 @@ jobs:
           - image: orca-slicer-api
             dockerfile: Dockerfile
             version-arg: ORCA_VERSION
+            flavor: orca
           - image: bambu-studio-api
             dockerfile: Dockerfile.bambu-studio
             version-arg: BAMBU_VERSION
+            flavor: bambu
     env:
       IMAGE: ghcr.io/thetechnetwork/${{ matrix.image }}
     steps:
@@ -68,15 +70,16 @@ jobs:
             type=raw,value=${{ steps.version.outputs.raw }}
             type=raw,value=rolling
 
-      - id: build
+      # Built and tested locally first; only an image that passes is pushed.
+      - name: Build for testing
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ${{ matrix.dockerfile }}
           platforms: linux/amd64
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          load: true
+          push: false
+          tags: ${{ env.IMAGE }}:ci-test
           provenance: false
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
@@ -84,7 +87,7 @@ jobs:
       - name: Smoke test (read-only root, rootless)
         run: |
           docker run -d --name sidecar --read-only --tmpfs /tmp:rw --tmpfs /config:rw,uid=65534,gid=65534 \
-            -p 3000:3000 "${IMAGE}@${{ steps.build.outputs.digest }}"
+            -p 3000:3000 "${IMAGE}:ci-test"
           test "$(docker exec sidecar id -u)" = 65534
           ok=0
           for i in $(seq 1 60); do curl -fsS localhost:3000/health && { ok=1; break; }; sleep 2; done
@@ -97,12 +100,24 @@ jobs:
       - name: Slice test (real model, real profiles)
         run: |
           in=tests/files/input
-          prof=$in/2.4.2/full  # newest profile set in the fixtures
-          code=$(curl -sS -o out.bin -D headers.txt -w '%{http_code}' -X POST localhost:3000/slice \
-            -F "file=@$in/Cube.stl;type=model/stl" \
-            -F "printerProfile=@$prof/printer.json;type=application/json" \
-            -F "presetProfile=@$prof/process.json;type=application/json" \
-            -F "filamentProfile=@$prof/filament.json;type=application/json")
+          if [ "${{ matrix.flavor }}" = bambu ]; then
+            # BambuStudio takes its own profiles: import a .bbscfg bundle and
+            # pick the presets by name, as Bambuddy does.
+            id=$(curl -fsS -X POST localhost:3000/profiles/bundle \
+              -F "file=@$in/H2D-bundle.bbscfg;filename=H2D-bundle.bbscfg" | python3 -c 'import sys,json;print(json.load(sys.stdin)["id"])')
+            code=$(curl -sS -o out.bin -D headers.txt -w '%{http_code}' -X POST localhost:3000/slice \
+              -F "file=@$in/Cube.stl;type=model/stl" -F "bundle=$id" \
+              -F "printerName=# Bambu Lab H2D 0.4 nozzle" \
+              -F "processName=# 0.20mm Standard @BBL H2D" \
+              -F "filamentName=# Bambu PLA Basic @BBL H2D")
+          else
+            prof=$in/2.4.2/full  # newest profile set in the fixtures
+            code=$(curl -sS -o out.bin -D headers.txt -w '%{http_code}' -X POST localhost:3000/slice \
+              -F "file=@$in/Cube.stl;type=model/stl" \
+              -F "printerProfile=@$prof/printer.json;type=application/json" \
+              -F "presetProfile=@$prof/process.json;type=application/json" \
+              -F "filamentProfile=@$prof/filament.json;type=application/json")
+          fi
           cat headers.txt
           if [ "$code" != 200 ] || [ ! -s out.bin ] || ! grep -qi '^x-print-time-seconds: [0-9]' headers.txt; then
             echo "slice failed with HTTP $code"; head -c 2000 out.bin; echo
@@ -110,6 +125,20 @@ jobs:
             exit 1
           fi
           echo "sliced: $(wc -c < out.bin) bytes"
+
+      - id: build
+        name: Push (tests passed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: false
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
       - name: Attest build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

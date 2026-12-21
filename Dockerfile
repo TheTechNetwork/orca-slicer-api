@@ -141,6 +141,13 @@ ENV SLICER_FLAVOR=orca
 # fork: home-operations/containers conventions. Rootless as nobody:nogroup
 # (65534), one config volume at /config, catatonit as init. Runs with a
 # read-only root filesystem given a writable /tmp.
+# fork: fail the build, not the first slice, when the slicer is missing a
+# shared library (BambuStudio 02.09 needs libtiff.so.5, which nothing else
+# pulled in). Libraries the AppImage bundles resolve through its lib/ folder.
+RUN missing=$(LD_LIBRARY_PATH=/app/squashfs-root/lib:/app/squashfs-root/usr/lib \
+        ldd /app/squashfs-root/bin/orca-slicer | grep 'not found' || true); \
+    if [ -n "$missing" ]; then echo "ERROR: slicer libraries missing:" >&2; echo "$missing" >&2; exit 1; fi
+
 RUN mkdir -p /config && chown nobody:nogroup /config
 ENV HOME=/config
 USER nobody:nogroup

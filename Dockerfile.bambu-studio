@@ -116,7 +116,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        nodejs catatonit \
        libgl1 libgl1-mesa-dri libegl1 libopengl0 libglu1-mesa libosmesa6 \
-       libsm6 libice6 libmspack0 libsoup2.4-1 \
+       libsm6 libice6 libmspack0 libsoup2.4-1 libtiff5 \
        libgtk-3-0 \
        libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
        libwebkit2gtk-4.1-0 \
@@ -146,6 +146,13 @@ ENV SYSTEM_PROFILE_PATH=/config/system-profiles
 # fork: home-operations/containers conventions. Rootless as nobody:nogroup
 # (65534), one config volume at /config, catatonit as init. Runs with a
 # read-only root filesystem given a writable /tmp.
+# fork: fail the build, not the first slice, when the slicer is missing a
+# shared library (BambuStudio 02.09 needs libtiff.so.5, which nothing else
+# pulled in). Libraries the AppImage bundles resolve through its lib/ folder.
+RUN missing=$(LD_LIBRARY_PATH=/app/squashfs-root/lib:/app/squashfs-root/usr/lib \
+        ldd /app/squashfs-root/bin/bambu-studio | grep 'not found' || true); \
+    if [ -n "$missing" ]; then echo "ERROR: slicer libraries missing:" >&2; echo "$missing" >&2; exit 1; fi
+
 RUN mkdir -p /config && chown nobody:nogroup /config
 ENV HOME=/config
 USER nobody:nogroup
