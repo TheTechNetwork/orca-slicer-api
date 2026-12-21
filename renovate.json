@@ -18,6 +18,13 @@
         "minor"
       ],
       "enabled": false
+    },
+    {
+      "description": "Hold TypeScript below 7 until typescript-eslint supports it: every release so far requires typescript >=4.8.4 <6.1.0, so npm cannot resolve 7 next to it (#9). Lift when typescript-eslint's peer range includes 7.",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7"
     }
   ]
 }
