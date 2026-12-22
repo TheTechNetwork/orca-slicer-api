@@ -2,11 +2,26 @@
 # The slicer images themselves are built and slice-tested in fork-images.yml.
 name: Fork CI
 
+# Runs only when the API's code or toolchain config changes.
 on:
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'eslint.config.js'
+      - '.github/workflows/fork-ci.yml'
   pull_request:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'eslint.config.js'
+      - '.github/workflows/fork-ci.yml'
   workflow_dispatch:
 
 permissions:
