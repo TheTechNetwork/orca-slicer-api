@@ -4,6 +4,18 @@
     "github>unabandoned/renovate-config"
   ],
   "forkProcessing": "enabled",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Slicer versions in the Dockerfiles: an ARG with a `# renovate:` comment on the line above it (OrcaSlicer, BambuStudio).",
+      "managerFilePatterns": [
+        "/(^|/)Dockerfile[^/]*$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?( extractVersion=(?<extractVersion>\\S+))?\\nARG [A-Z_]+=(?<currentValue>\\S+)"
+      ]
+    }
+  ],
   "packageRules": [
     {
       "description": "The slicer AppImages are built for a specific Ubuntu release (OrcaSlicer 2.5: 26.04, needs FFmpeg 7; BambuStudio 02.09: 22.04, needs libtiff.so.5) and link that release's library versions. Keep digest updates, never move the release.",

@@ -26,6 +26,7 @@
 
 FROM node:26-trixie@sha256:92161bd46fb90ae229ff170d73c37f231bb152f52d2264b72b8ac5d00c760f21 AS build
 
+# renovate: datasource=github-releases depName=bambulab/BambuStudio versioning=loose extractVersion=^v(?<version>.+)$
 ARG BAMBU_VERSION=02.09.02.65
 ARG TARGETARCH
 # fork: optional pinned SHA-256; empty = use the digest GitHub publishes for the release asset
