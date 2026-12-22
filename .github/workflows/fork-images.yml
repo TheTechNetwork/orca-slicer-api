@@ -6,11 +6,34 @@
 # image; only a push to main logs in, pushes and attests.
 name: Fork images
 
+# Runs only when something that goes into the images changes.
 on:
   push:
     branches: [main]
+    paths:
+      - 'Dockerfile'
+      - 'Dockerfile.bambu-studio'
+      - '.dockerignore'
+      - 'src/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'tests/files/**'
+      - '.github/workflows/fork-images.yml'
   pull_request:
     branches: [main]
+    paths:
+      - 'Dockerfile'
+      - 'Dockerfile.bambu-studio'
+      - '.dockerignore'
+      - 'src/**'
+      - 'scripts/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'tests/files/**'
+      - '.github/workflows/fork-images.yml'
   workflow_dispatch:
 
 permissions:

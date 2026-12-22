@@ -11,6 +11,10 @@ permissions:
 
 jobs:
   check-releases:
+    # Fork: Renovate tracks the OrcaSlicer and BambuStudio versions (the
+    # '# renovate:' ARGs in the Dockerfiles) and opens a tested PR, so this
+    # issue-opening monitor only runs upstream.
+    if: github.repository_owner != 'TheTechNetwork'
     runs-on: ubuntu-latest
     
     steps:
