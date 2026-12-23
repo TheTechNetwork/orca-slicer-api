@@ -4,6 +4,12 @@
     "github>unabandoned/renovate-config"
   ],
   "forkProcessing": "enabled",
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 2,
+  "vulnerabilityAlerts": {
+    "prConcurrentLimit": 0,
+    "prHourlyLimit": 0
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -17,6 +23,62 @@
     }
   ],
   "packageRules": [
+    {
+      "description": "Throttle CI load: one PR for all non-major Python dependencies updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "Python dependencies (non-major)"
+    },
+    {
+      "description": "Throttle CI load: one PR for all non-major npm dependencies updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "js"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "npm dependencies (non-major)"
+    },
+    {
+      "description": "Throttle CI load: one PR for all non-major GitHub Actions updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "ci"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "GitHub Actions (non-major)"
+    },
+    {
+      "description": "Throttle CI load: one PR for all non-major Docker images updates instead of one each, so a wave of bumps costs one CI run. Majors stay separate.",
+      "matchCategories": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "Docker images (non-major)"
+    },
     {
       "description": "The slicer AppImages are built for a specific Ubuntu release (OrcaSlicer 2.5: 26.04, needs FFmpeg 7; BambuStudio 02.09: 22.04, needs libtiff.so.5) and link that release's library versions. Keep digest updates, never move the release.",
       "matchDatasources": [
