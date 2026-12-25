@@ -46,32 +46,38 @@ RUN set -e; \
 	exit 1; \
 	fi
 
-# fork: OrcaSlicer 2.5.3 bundles CPython 3.12.13, which links into the slicer
-# (bin/orca-slicer -> lib/python/lib/libpython3.12.so.1.0) and carries
-# critical and high CVEs fixed in later 3.12 releases. Replace it with a
+# fork: OrcaSlicer bundles CPython (3.12.13 in 2.5.3), which links into the
+# slicer (bin/orca-slicer -> lib/python/lib/libpython3.12.so.1.0) and carries
+# critical and high CVEs fixed in later patch releases. Replace it with a
 # python-build-standalone build of the same minor version, checked against the
 # release's SHA256SUMS. Same ABI, so the slicer loads it unchanged; tcl/tk are
-# dropped because nothing here uses tkinter.
+# dropped because nothing here uses tkinter. The minor version is read from the
+# AppImage and the patch version from SHA256SUMS, so PBS_TAG is the only thing
+# to bump.
 # renovate: datasource=github-releases depName=astral-sh/python-build-standalone
 ARG PBS_TAG=20261215
-ARG PYTHON_VERSION=3.12.16
 RUN set -e; \
 	if [ "$TARGETARCH" = "arm64" ]; then PBS_ARCH=aarch64; else PBS_ARCH=x86_64; fi; \
-	ASSET="cpython-${PYTHON_VERSION}+${PBS_TAG}-${PBS_ARCH}-unknown-linux-gnu-install_only.tar.gz"; \
+	PY=$(ls squashfs-root/lib/python/lib | sed -n 's/^libpython\(3\.[0-9][0-9]*\)\.so\.1\.0$/\1/p'); \
+	if [ "$(echo "$PY" | grep -c .)" != 1 ]; then echo "ERROR: expected one bundled libpython3.x.so.1.0, found: '$PY'" >&2; exit 1; fi; \
 	BASE="https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_TAG}"; \
 	curl -fsSL --retry 10 --retry-all-errors --retry-delay 30 -o SHA256SUMS "$BASE/SHA256SUMS"; \
+	ASSET=$(awk -v p="cpython-$PY." -v s="+${PBS_TAG}-${PBS_ARCH}-unknown-linux-gnu-install_only.tar.gz" \
+		'index($2, p) == 1 && substr($2, length($2) - length(s) + 1) == s { print $2 }' SHA256SUMS); \
+	if [ "$(echo "$ASSET" | grep -c .)" != 1 ]; then echo "ERROR: expected one CPython $PY build in SHA256SUMS of $PBS_TAG, found: '$ASSET'" >&2; exit 1; fi; \
+	PYTHON_VERSION=${ASSET#cpython-}; PYTHON_VERSION=${PYTHON_VERSION%%+*}; \
+	echo "Replacing the bundled CPython $PY with $PYTHON_VERSION"; \
 	curl -fsSL --retry 10 --retry-all-errors --retry-delay 30 -o pbs.tar.gz "$BASE/$(echo "$ASSET" | sed 's/+/%2B/')"; \
 	EXPECTED=$(awk -v a="$ASSET" '$2 == a { print $1 }' SHA256SUMS); \
-	if [ -z "$EXPECTED" ]; then echo "ERROR: $ASSET is not in SHA256SUMS of $PBS_TAG" >&2; exit 1; fi; \
 	echo "$EXPECTED  pbs.tar.gz" | sha256sum -c -; \
 	mkdir pbs && tar -xzf pbs.tar.gz -C pbs; \
 	rm -rf pbs/python/lib/tcl* pbs/python/lib/tk* pbs/python/lib/itcl* pbs/python/lib/thread* \
-		pbs/python/lib/libtcl* pbs/python/lib/python3.12/tkinter pbs/python/lib/python3.12/lib-dynload/_tkinter*; \
-	test -f squashfs-root/lib/python/lib/libpython3.12.so.1.0; \
+		pbs/python/lib/libtcl* pbs/python/lib/python$PY/tkinter pbs/python/lib/python$PY/lib-dynload/_tkinter*; \
 	rm -rf squashfs-root/lib/python; \
 	mv pbs/python squashfs-root/lib/python; \
-	if [ -f squashfs-root/lib/orca-runtime/libpython3.12.so.1.0 ]; then \
-	cp -f squashfs-root/lib/python/lib/libpython3.12.so.1.0 squashfs-root/lib/orca-runtime/libpython3.12.so.1.0; \
+	test -f squashfs-root/lib/python/lib/libpython$PY.so.1.0; \
+	if [ -f squashfs-root/lib/orca-runtime/libpython$PY.so.1.0 ]; then \
+	cp -f squashfs-root/lib/python/lib/libpython$PY.so.1.0 squashfs-root/lib/orca-runtime/libpython$PY.so.1.0; \
 	fi; \
 	rm -rf pbs pbs.tar.gz SHA256SUMS; \
 	chmod -R a+rX squashfs-root/lib/python; \

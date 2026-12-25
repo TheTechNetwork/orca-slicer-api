@@ -14,7 +14,7 @@
 #   ./test_e2e.sh                # both flavours
 #   ./test_e2e.sh orca           # OrcaSlicer only
 #   ./test_e2e.sh bambu          # BambuStudio only
-#   ./test_e2e.sh --build        # build the dedicated test images first
+#   ./test_e2e.sh --build        # build the sidecar images first
 #   ./test_e2e.sh orca -- -t foo # everything after `--` goes to vitest
 #
 # Scoped to tests/e2e on purpose. The unit tests need no slicer, ./test_unit.sh
@@ -23,8 +23,9 @@
 #
 # Image selection: reuses a locally-built sidecar image when one exists
 # (fast), otherwise falls back to the images published on GHCR. `--build`
-# forces tests/docker/Dockerfile.test* instead, which is what CI does -- that
-# path downloads a ~110-220 MB AppImage on a cold cache.
+# builds Dockerfile / Dockerfile.bambu-studio first -- that path downloads a
+# ~110-220 MB AppImage on a cold cache. CI runs this script against the image
+# it has just built (fork-images.yml).
 
 set -euo pipefail
 
@@ -64,8 +65,8 @@ resolve_image() {
     esac
 
     if [ "$DO_BUILD" = 1 ]; then
-        local dockerfile="tests/docker/Dockerfile.test"
-        [ "$flavor" = "bambu" ] && dockerfile="tests/docker/Dockerfile.test.bambu-studio"
+        local dockerfile="Dockerfile"
+        [ "$flavor" = "bambu" ] && dockerfile="Dockerfile.bambu-studio"
         candidate="${repo}:e2e-local"
         echo -e "${BLUE}==> building ${candidate} from ${dockerfile}${NC}" >&2
         docker build -f "$dockerfile" -t "$candidate" . >&2
@@ -105,7 +106,12 @@ for flavor in "${TARGETS[@]}"; do
     # DATA_PATH and the scratch dirs live inside the container so a run never
     # writes into the working tree. ORCASLICER_PATH is the slicer-agnostic var
     # the wrapper reads; in the BambuStudio image it points at BambuStudio.
+    # Runs as you, not as the image's nobody: vitest writes a temporary copy of
+    # its config next to the original in the mounted tree.
     if docker run --rm \
+        --user "$(id -u):$(id -g)" \
+        -e HOME=/tmp \
+        -e SYSTEM_PROFILE_PATH=/tmp/e2e-system-profiles \
         -v "$PWD:/work" \
         -w /work \
         -e ORCASLICER_PATH=/app/squashfs-root/AppRun \

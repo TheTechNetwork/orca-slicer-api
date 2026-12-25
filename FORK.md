@@ -13,7 +13,8 @@ AFKFelix's newer `main` is not merged: the two have diverged across the slicing 
   `ORCA_SHA256` / `BAMBU_SHA256` build arg, before unpacking it.
 - **Bundled CPython**: OrcaSlicer 2.5.3 ships CPython 3.12.13, linked into the slicer, with critical
   and high CVEs. The image replaces it with python-build-standalone 3.12.16 (same ABI, checked
-  against the release's `SHA256SUMS`, tcl/tk dropped). Verified by slicing the test cube before and
+  against the release's `SHA256SUMS`, tcl/tk dropped). The minor version is read from the AppImage and
+  the patch version from `SHA256SUMS`, so `PBS_TAG` is the only pin. Verified by slicing the test cube before and
   after: identical output size and print estimate.
 - **Bambu Studio web pages**: `resources/web` (GUI-only setup guide and plugin UI, with two vendored
   copies of swiper 7.2.0, GHSA-hmx5-qpq5-p643) is removed; the CLI never loads it.
@@ -31,8 +32,24 @@ AFKFelix's newer `main` is not merged: the two have diverged across the slicing 
 - **Images**: `.github/workflows/fork-images.yml` builds `ghcr.io/thetechnetwork/orca-slicer-api`
   and `ghcr.io/thetechnetwork/bambu-studio-api` (linux/amd64; neither slicer ships an official arm64
   build) on every push to `main` smoke-tests `/health` read-only and rootless, then slices `tests/files/input/Cube.stl` with real
-  profiles and checks the response carries G-code and a print-time estimate.
+  profiles and checks the response carries G-code and a print-time estimate. The whole
+  `tests/e2e` suite then runs inside each image (`test_e2e.sh`). Pull requests run the same steps
+  without publishing.
 - **Renovate**: `renovate.json` extends the shared `github>unabandoned/renovate-config` preset.
+
+## Slicer updates
+
+`ARG ORCA_VERSION` (Dockerfile) and `ARG BAMBU_VERSION` (Dockerfile.bambu-studio) are the only
+places a slicer version is set. Nothing needs doing for a normal release:
+
+1. Renovate sees the new stable release and opens a pull request that bumps the `ARG`.
+2. CI builds the image, slices a cube and runs the e2e suite against it.
+3. Green: Renovate merges it, and the push to `main` publishes the new version and `rolling`.
+4. Red, or a new major version: the pull request stays open for a person. The failing step says what
+   the release broke.
+
+Upstream's daily job that opened a "New OrcaSlicer Release" issue is removed, and so are the separate
+test images and their manual workflow (`tests/docker`, `e2e-test.yaml`).
 
 ## Security review (2026-12-20)
 

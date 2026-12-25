@@ -99,6 +99,16 @@
         "typescript"
       ],
       "allowedVersions": "<7"
+    },
+    {
+      "description": "python-build-standalone tags are dates, so every release counts as a major update. Merge them on green like any other patch: the Dockerfile keeps the CPython minor version the slicer was built with.",
+      "matchPackageNames": [
+        "astral-sh/python-build-standalone"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": true
     }
   ]
 }
