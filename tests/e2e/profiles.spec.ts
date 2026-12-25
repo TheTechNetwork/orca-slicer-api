@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { request } from "./setup";
+import { fixtureVersion, request } from "./setup";
 import fs from "fs";
 import path from "path";
 
@@ -19,13 +19,13 @@ function saveRaw(category: string, name: string, contents: string): void {
 }
 
 describe("Profiles API", () => {
-  const printerPath = path.join(__dirname, "../files/input/printer.json");
+  const printerPath = path.join(__dirname, `../files/input/${fixtureVersion}/full/printer.json`);
   const printerBuffer = fs.readFileSync(printerPath);
 
-  const presetPath = path.join(__dirname, "../files/input/process.json");
+  const presetPath = path.join(__dirname, `../files/input/${fixtureVersion}/full/process.json`);
   const presetBuffer = fs.readFileSync(presetPath);
 
-  const filamentPath = path.join(__dirname, "../files/input/filament.json");
+  const filamentPath = path.join(__dirname, `../files/input/${fixtureVersion}/full/filament.json`);
   const filamentBuffer = fs.readFileSync(filamentPath);
 
   describe("POST /profiles/:category", () => {

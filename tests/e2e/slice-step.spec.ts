@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { request } from "./setup";
+import { fixtureVersion, request } from "./setup";
 import fs from "fs";
 import path from "path";
 
@@ -26,7 +26,7 @@ describe("STEP uploads", () => {
     fs.readFileSync(path.join(__dirname, "../files/input/Cube.step"));
 
   const profile = (name: string) =>
-    fs.readFileSync(path.join(__dirname, `../files/input/${name}`));
+    fs.readFileSync(path.join(__dirname, `../files/input/${fixtureVersion}/full/${name}`));
 
   it("is rejected before the slicer is spawned", async () => {
     const response = await request

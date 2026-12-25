@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { request } from "./setup";
+import { fixtureVersion, request } from "./setup";
 import fs from "fs";
 import path from "path";
 
@@ -27,7 +27,7 @@ describe("STL Slicing - delta profile resolution", () => {
     );
     const presetBuffer = fs.readFileSync(presetPath);
 
-    const filamentPath = path.join(__dirname, "../files/input/filament.json");
+    const filamentPath = path.join(__dirname, `../files/input/${fixtureVersion}/full/filament.json`);
     const filamentBuffer = fs.readFileSync(filamentPath);
 
     const response = await request
@@ -60,7 +60,7 @@ describe("STL Slicing - delta profile resolution", () => {
     const presetBuffer = fs.readFileSync(
       path.join(__dirname, "../files/input/delta-process.json"),
     );
-    const filamentBuffer = fs.readFileSync(path.join(__dirname, "../files/input/filament.json"));
+    const filamentBuffer = fs.readFileSync(path.join(__dirname, `../files/input/${fixtureVersion}/full/filament.json`));
 
     const response = await request
       .post("/slice")
@@ -89,7 +89,7 @@ describe("STL Slicing - delta profile resolution", () => {
         fs.readFileSync(path.join(__dirname, "../files/input/renamed-printer-process.json")),
         "process.json",
       )
-      .attach("filamentProfile", fs.readFileSync(path.join(__dirname, "../files/input/filament.json")), "filament.json")
+      .attach("filamentProfile", fs.readFileSync(path.join(__dirname, `../files/input/${fixtureVersion}/full/filament.json`)), "filament.json")
       .expect(200);
 
     expect(Number(response.headers["x-print-time-seconds"])).toBeGreaterThan(0);
@@ -99,10 +99,10 @@ describe("STL Slicing - delta profile resolution", () => {
     const filePath = path.join(__dirname, "../files/input/Cube.stl");
     const fileBuffer = fs.readFileSync(filePath);
 
-    const printerPath = path.join(__dirname, "../files/input/printer.json");
+    const printerPath = path.join(__dirname, `../files/input/${fixtureVersion}/full/printer.json`);
     const printerBuffer = fs.readFileSync(printerPath);
 
-    const presetPath = path.join(__dirname, "../files/input/process.json");
+    const presetPath = path.join(__dirname, `../files/input/${fixtureVersion}/full/process.json`);
     const presetBuffer = fs.readFileSync(presetPath);
 
     // Pre-flight rejection: the resolver parses uploaded profiles as a

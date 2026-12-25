@@ -55,7 +55,8 @@ router.post(
     { name: "file", maxCount: 1 },
     { name: "printerProfile", maxCount: 1 },
     { name: "presetProfile", maxCount: 1 },
-    { name: "filamentProfile", maxCount: 1 },
+    // One per AMS slot, as in the synchronous route.
+    { name: "filamentProfile", maxCount: 16 },
   ]),
   async (req, res) => {
     if (!req.files || Array.isArray(req.files)) {
@@ -71,10 +72,10 @@ router.post(
       throw new AppError(400, "Model file is required for slicing");
     }
 
-    const uploadedProfiles = {
+    const uploadedProfiles: UploadedProfiles = {
       printer: files["printerProfile"]?.[0]?.buffer,
       preset: files["presetProfile"]?.[0]?.buffer,
-      filament: files["filamentProfile"]?.[0]?.buffer,
+      filaments: files["filamentProfile"]?.map((f) => f.buffer) ?? [],
     };
     if (uploadedProfiles.printer) {
       validateProfileBuffer("printers", uploadedProfiles.printer);
@@ -82,8 +83,8 @@ router.post(
     if (uploadedProfiles.preset) {
       validateProfileBuffer("presets", uploadedProfiles.preset);
     }
-    if (uploadedProfiles.filament) {
-      validateProfileBuffer("filaments", uploadedProfiles.filament);
+    for (const filament of uploadedProfiles.filaments ?? []) {
+      validateProfileBuffer("filaments", filament);
     }
 
     const requestId = randomUUID();
@@ -102,7 +103,7 @@ router.post(
       requestId,
       modelFile,
       settings,
-      uploadedProfiles as UploadedProfiles,
+      uploadedProfiles,
     );
 
     res.status(202).json({

@@ -122,7 +122,7 @@ for flavor in "${TARGETS[@]}"; do
         -e NPM_CONFIG_UPDATE_NOTIFIER=false \
         -e NPM_CONFIG_FUND=false \
         --entrypoint node \
-        "$image" node_modules/vitest/vitest.mjs run tests/e2e "${VITEST_ARGS[@]}"; then
+        "$image" node_modules/vitest/vitest.mjs run tests/e2e --no-file-parallelism "${VITEST_ARGS[@]}"; then
         echo -e "${GREEN}e2e ${flavor}: passed${NC}"
     else
         echo -e "${RED}e2e ${flavor}: FAILED${NC}"
