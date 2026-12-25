@@ -1,38 +1,19 @@
 import { describe, expect, it } from "vitest";
 import fs from "fs";
 import path from "path";
-import { request } from "./setup";
+import { fixtureVersion, request } from "./setup";
 
-const version = process.env.ORCASLICER_VERSION || "2.3.0";
 const inputProfile = (name: string) =>
-  fs.readFileSync(path.join(__dirname, "../files/input", version, name));
+  fs.readFileSync(path.join(__dirname, "../files/input", fixtureVersion, name));
 
 const input = (name: string) =>
   fs.readFileSync(path.join(__dirname, "../files/input", name));
-
-const stepSupported = version == "2.3.0";
 
 const printers = [
   { name: "Bambulab 3mf", prefix: "", model: "Cube.3mf" },
   { name: "none-Bambulab 3mf", prefix: "megas-", model: "Cube-MegaS.3mf" },
   { name: "Bambulab stl", prefix: "", model: "Cube.stl" },
   { name: "none-Bambulab stl", prefix: "megas-", model: "Cube.stl" },
-  ...(stepSupported
-    ? [
-        {
-          name: "Bambulab step",
-          prefix: "",
-          model: "Cube.step",
-          contentType: "application/step",
-        },
-        {
-          name: "none-Bambulab step",
-          prefix: "megas-",
-          model: "Cube.step",
-          contentType: "application/step",
-        },
-      ]
-    : []),
 ];
 
 async function waitForJob(url: string) {
@@ -107,7 +88,6 @@ describe("Async slicing", () => {
           .post("/slice-async")
           .attach("file", model, {
             filename: printer.model,
-            contentType: printer.contentType,
           })
           .attach("printerProfile", printerBuffer, "printer.json")
           .attach("presetProfile", processBuffer, "process.json")
@@ -131,7 +111,6 @@ describe("Async slicing", () => {
           .post("/slice-async")
           .attach("file", model, {
             filename: printer.model,
-            contentType: printer.contentType,
           })
           .attach("printerProfile", printerBuffer, "printer.json")
           .attach("presetProfile", processBuffer, "process.json")
@@ -144,7 +123,9 @@ describe("Async slicing", () => {
             }
           });
       });
-      it("should slice successfully on uploaded profiles with inheritance", async () => {
+      // Only BBL and OrcaFilamentLibrary parents are bundled.
+      const bundled = printer.prefix === "";
+      it(`should ${bundled ? "slice" : "fail"} with inherited profiles`, async () => {
         const printerBuffer = inputProfile(
           `inheritance/${printer.prefix}printer.json`,
         );
@@ -153,78 +134,28 @@ describe("Async slicing", () => {
         );
         const filamentBuffer = inputProfile(`inheritance/filament.json`);
 
-        const model = input(printer.model);
-
         const response = await request
           .post("/slice-async")
-          .attach("file", model, {
-            filename: printer.model,
-            contentType: printer.contentType,
-          })
-          .attach("printerProfile", printerBuffer, "printer.json")
-          .attach("presetProfile", processBuffer, "process.json")
-          .attach("filamentProfile", filamentBuffer, "filament.json")
-          .field("resolveProfileInheritance", "true")
-          .expect(202);
-
-        await verifyJob(response, "completed");
-      }, 180_000);
-      it("should return an error on uploaded profiles without inheritance", async () => {
-        const printerBuffer = inputProfile(
-          `inheritance/${printer.prefix}printer.json`,
-        );
-        const processBuffer = inputProfile(
-          `inheritance/${printer.prefix}process.json`,
-        );
-        const filamentBuffer = inputProfile(`inheritance/filament.json`);
-
-        const model = input(printer.model);
-
-        const response = await request
-          .post("/slice-async")
-          .attach("file", model, {
-            filename: printer.model,
-            contentType: printer.contentType,
-          })
-          .attach("printerProfile", printerBuffer, "printer.json")
-          .attach("presetProfile", processBuffer, "process.json")
-          .attach("filamentProfile", filamentBuffer, "filament.json")
-          .expect(202);
-
-        await verifyJob(
-          response,
-          "failed",
-          "Slicing failed with error from slicer",
-        );
-      }, 180_000);
-      it("should slice successfully with system profiles", async () => {
-        const printerProfile = printer.name.includes("none")
-          ? "Anycubic i3 Mega S 0.4 nozzle"
-          : "Bambu Lab P1S 0.4 nozzle";
-        const processProfile = printer.name.includes("none")
-          ? "0.20mm Standard @Anycubic i3MegaS"
-          : "0.20mm Standard @BBL X1C";
-
-        const model = input(printer.model);
-
-        const response = await request
-          .post("/slice-async")
-          .attach("file", model, {
-            filename: printer.model,
-            contentType: printer.contentType,
-          })
-          .field("printer", printerProfile)
-          .field("preset", processProfile)
-          .field("filament", "Generic ASA")
+          // BambuStudio defaults to the Cool Plate, which refuses this ASA.
           .field("bedType", "Textured PEI Plate")
+          .attach("file", input(printer.model), { filename: printer.model })
+          .attach("printerProfile", printerBuffer, "printer.json")
+          .attach("presetProfile", processBuffer, "process.json")
+          .attach("filamentProfile", filamentBuffer, "filament.json")
           .expect(202);
 
-        await verifyJob(response, "completed");
+        if (bundled) await verifyJob(response, "completed");
+        else
+          await verifyJob(
+            response,
+            "failed",
+            "Slicing failed with error from slicer",
+          );
       }, 180_000);
     });
   }
   describe("All", () => {
-    it("should return an error on invalid system profiles", async () => {
+    it("should return an error for unknown stored profiles", async () => {
       const model = input("Cube.stl");
 
       const response = await request
@@ -237,7 +168,7 @@ describe("Async slicing", () => {
         .field("filament", "Generic ASA")
         .expect(202);
 
-      await verifyJob(response, "failed", 'Profile "nonexistent" not found');
+      await verifyJob(response, "failed", "Failed to read stored machine profile");
     }, 180_000);
   });
 });

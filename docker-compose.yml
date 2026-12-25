@@ -40,8 +40,9 @@ services:
     build:
       context: .
       args:
-        ORCA_VERSION: "${ORCA_VERSION:-2.5.3}"
-    image: orca-slicer-api:resolver-orca${ORCA_VERSION:-2.5.3}
+        # Unset = the version pinned in Dockerfile, which Renovate keeps current.
+        ORCA_VERSION:
+    image: orca-slicer-api:resolver${ORCA_VERSION:+-orca}${ORCA_VERSION:-}
     container_name: orca-slicer-api
     restart: unless-stopped
     ports:
@@ -72,8 +73,9 @@ services:
       context: .
       dockerfile: Dockerfile.bambu-studio
       args:
-        BAMBU_VERSION: "${BAMBU_VERSION:-02.09.02.65}"
-    image: bambu-studio-api:bambu${BAMBU_VERSION:-02.09.02.65}
+        # Unset = the version pinned in Dockerfile.bambu-studio (Renovate).
+        BAMBU_VERSION:
+    image: bambu-studio-api:bambu${BAMBU_VERSION:-}
     container_name: bambu-studio-api
     restart: unless-stopped
     ports:

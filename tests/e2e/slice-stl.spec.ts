@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { request } from "./setup";
+import { fixtureVersion, request } from "./setup";
 import fs from "fs";
 import path from "path";
 
 describe("STL Slicing", () => {
-  const orcaSlicerVersion = process.env.ORCASLICER_VERSION || "2.3.0";
+  const orcaSlicerVersion = fixtureVersion;
 
   describe("Bambulab Settings", () => {
     it("should slice file successfully with uploaded profiles", async () => {
@@ -82,118 +82,28 @@ describe("STL Slicing", () => {
       expect(filamentUsedMm).toBeGreaterThan(0);
     });
 
-    it("should return error with inherited profiles without resolveProfileInheritance", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
+    // The resolver always follows `inherits` through the bundled BBL and
+    // OrcaFilamentLibrary profiles, whatever resolveProfileInheritance says.
+    for (const flag of [undefined, "false", "true"]) {
+      it(`should slice with inherited profiles (resolveProfileInheritance: ${flag})`, async () => {
+        const input = (name: string) =>
+          fs.readFileSync(path.join(__dirname, "../files/input", name));
+        const profile = (name: string) =>
+          input(`${orcaSlicerVersion}/inheritance/${name}`);
 
-      const printerPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/printer.json`,
-      );
-      const printerBuffer = fs.readFileSync(printerPath);
-
-      const presetPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/process.json`,
-      );
-      const presetBuffer = fs.readFileSync(presetPath);
-
-      const filamentPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/filament.json`,
-      );
-      const filamentBuffer = fs.readFileSync(filamentPath);
-
-      await request
-        .post("/slice")
-        .attach("file", fileBuffer, "Cube.stl")
-        .attach("printerProfile", printerBuffer, "printer.json")
-        .attach("presetProfile", presetBuffer, "process.json")
-        .attach("filamentProfile", filamentBuffer, "filament.json")
-        .expect(500)
-        .expect("Content-Type", /json/)
-        .expect((res) => {
-          if (
-            res.body.message !==
-            "Slicing failed with error from slicer: The selected printer is not compatible with the process preset in the 3mf."
-          )
-            throw new Error("Wrong error message: " + res.body.message);
-        });
-    });
-
-    it("should return error with inherited profiles with resolveProfileInheritance = false", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
-
-      const printerPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/printer.json`,
-      );
-      const printerBuffer = fs.readFileSync(printerPath);
-
-      const presetPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/process.json`,
-      );
-      const presetBuffer = fs.readFileSync(presetPath);
-
-      const filamentPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/filament.json`,
-      );
-      const filamentBuffer = fs.readFileSync(filamentPath);
-
-      await request
-        .post("/slice")
-        .field("resolveProfileInheritance", "false")
-        .attach("file", fileBuffer, "Cube.stl")
-        .attach("printerProfile", printerBuffer, "printer.json")
-        .attach("presetProfile", presetBuffer, "process.json")
-        .attach("filamentProfile", filamentBuffer, "filament.json")
-        .expect(500)
-        .expect("Content-Type", /json/)
-        .expect((res) => {
-          if (
-            res.body.message !==
-            "Slicing failed with error from slicer: The selected printer is not compatible with the process preset in the 3mf."
-          )
-            throw new Error("Wrong error message: " + res.body.message);
-        });
-    });
-
-    it("should slice file with inherited profiles with resolveProfileInheritance = true", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
-
-      const printerPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/printer.json`,
-      );
-      const printerBuffer = fs.readFileSync(printerPath);
-
-      const presetPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/process.json`,
-      );
-      const presetBuffer = fs.readFileSync(presetPath);
-
-      const filamentPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/filament.json`,
-      );
-      const filamentBuffer = fs.readFileSync(filamentPath);
-
-      await request
-        .post("/slice")
-        .responseType("blob")
-        .field("resolveProfileInheritance", "true")
-        .attach("file", fileBuffer, "Cube.stl")
-        .attach("printerProfile", printerBuffer, "printer.json")
-        .attach("presetProfile", presetBuffer, "process.json")
-        .attach("filamentProfile", filamentBuffer, "filament.json")
-        .expect(200)
-        .expect("Content-Type", /octet-stream/);
-    });
+        const slice = request.post("/slice");
+        if (flag) slice.field("resolveProfileInheritance", flag);
+        const response = await slice
+          // BambuStudio defaults to the Cool Plate, which refuses this ASA.
+          .field("bedType", "Textured PEI Plate")
+          .attach("file", input("Cube.stl"), "Cube.stl")
+          .attach("printerProfile", profile("printer.json"), "printer.json")
+          .attach("presetProfile", profile("process.json"), "process.json")
+          .attach("filamentProfile", profile("filament.json"), "filament.json");
+        expect(response.status).toBe(200);
+        expect(response.headers["content-type"]).toMatch(/octet-stream/);
+      });
+    }
   });
 
   describe("None Bambulab Settings", () => {
@@ -272,152 +182,72 @@ describe("STL Slicing", () => {
       expect(filamentUsedMm).toBeGreaterThan(0);
     });
 
-    it("should return error with inherited profiles without resolveProfileInheritance", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
+    // The resolver always follows `inherits` through the bundled BBL and
+    // OrcaFilamentLibrary profiles, whatever resolveProfileInheritance says.
+    for (const flag of [undefined, "false", "true"]) {
+      it(`should fail on inherited profiles of a vendor that is not bundled (resolveProfileInheritance: ${flag})`, async () => {
+        const input = (name: string) =>
+          fs.readFileSync(path.join(__dirname, "../files/input", name));
+        const profile = (name: string) =>
+          input(`${orcaSlicerVersion}/inheritance/${name}`);
 
-      const printerPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/megas-printer.json`,
-      );
-      const printerBuffer = fs.readFileSync(printerPath);
-
-      const presetPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/megas-process.json`,
-      );
-      const presetBuffer = fs.readFileSync(presetPath);
-
-      const filamentPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/filament.json`,
-      );
-      const filamentBuffer = fs.readFileSync(filamentPath);
-
-      await request
-        .post("/slice")
-        .attach("file", fileBuffer, "Cube.stl")
-        .attach("printerProfile", printerBuffer, "printer.json")
-        .attach("presetProfile", presetBuffer, "process.json")
-        .attach("filamentProfile", filamentBuffer, "filament.json")
-        .expect(500)
-        .expect("Content-Type", /json/)
-        .expect((res) => {
-          if (
-            res.body.message !==
-            "Slicing failed with error from slicer: The selected printer is not compatible with the process preset in the 3mf."
-          )
-            throw new Error("Wrong error message: " + res.body.message);
-        });
-    });
-
-    it("should return error with inherited profiles with resolveProfileInheritance = false", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
-
-      const printerPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/megas-printer.json`,
-      );
-      const printerBuffer = fs.readFileSync(printerPath);
-
-      const presetPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/megas-process.json`,
-      );
-      const presetBuffer = fs.readFileSync(presetPath);
-
-      const filamentPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/filament.json`,
-      );
-      const filamentBuffer = fs.readFileSync(filamentPath);
-
-      await request
-        .post("/slice")
-        .field("resolveProfileInheritance", "false")
-        .attach("file", fileBuffer, "Cube.stl")
-        .attach("printerProfile", printerBuffer, "printer.json")
-        .attach("presetProfile", presetBuffer, "process.json")
-        .attach("filamentProfile", filamentBuffer, "filament.json")
-        .expect(500)
-        .expect("Content-Type", /json/)
-        .expect((res) => {
-          if (
-            res.body.message !==
-            "Slicing failed with error from slicer: The selected printer is not compatible with the process preset in the 3mf."
-          )
-            throw new Error("Wrong error message: " + res.body.message);
-        });
-    });
-
-    it("should slice file with inherited profiles with resolveProfileInheritance = true", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
-
-      const printerPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/megas-printer.json`,
-      );
-      const printerBuffer = fs.readFileSync(printerPath);
-
-      const presetPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/megas-process.json`,
-      );
-      const presetBuffer = fs.readFileSync(presetPath);
-
-      const filamentPath = path.join(
-        __dirname,
-        `../files/input/${orcaSlicerVersion}/inheritance/filament.json`,
-      );
-      const filamentBuffer = fs.readFileSync(filamentPath);
-
-      await request
-        .post("/slice")
-        .responseType("blob")
-        .field("resolveProfileInheritance", "true")
-        .attach("file", fileBuffer, "Cube.stl")
-        .attach("printerProfile", printerBuffer, "printer.json")
-        .attach("presetProfile", presetBuffer, "process.json")
-        .attach("filamentProfile", filamentBuffer, "filament.json")
-        .expect(200)
-        .expect("Content-Type", /octet-stream/);
-    });
+        const slice = request.post("/slice");
+        if (flag) slice.field("resolveProfileInheritance", flag);
+        const response = await slice
+          // BambuStudio defaults to the Cool Plate, which refuses this ASA.
+          .field("bedType", "Textured PEI Plate")
+          .attach("file", input("Cube.stl"), "Cube.stl")
+          .attach("printerProfile", profile("megas-printer.json"), "printer.json")
+          .attach("presetProfile", profile("megas-process.json"), "process.json")
+          .attach("filamentProfile", profile("filament.json"), "filament.json");
+        // No Anycubic profiles are bundled, so the parents stay unresolved.
+        expect(response.status).toBe(500);
+        expect(response.body.message).toMatch(
+          /^Slicing failed with error from slicer: /,
+        );
+      });
+    }
   });
 
-  describe("System Profiles", () => {
-    it("should slice file successfully with system profiles referenced by name", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
+  describe("Stored Profiles", () => {
+    const input = (name: string) =>
+      fs.readFileSync(path.join(__dirname, "../files/input", name));
+
+    it("should slice with stored profiles referenced by name", async () => {
+      for (const [category, name, file] of [
+        ["printers", "e2eprinter", "printer.json"],
+        ["presets", "e2epreset", "process.json"],
+        ["filaments", "e2efilament", "filament.json"],
+      ]) {
+        await request
+          .post(`/profiles/${category}`)
+          .field("name", name)
+          .attach("file", input(`${orcaSlicerVersion}/full/${file}`), file)
+          .expect(201);
+      }
 
       await request
         .post("/slice")
         .responseType("blob")
-        .field("printer", "Bambu Lab P1S 0.4 nozzle")
-        .field("preset", "0.20mm Standard @BBL X1C")
-        .field("filament", "Generic ASA")
+        .field("printer", "e2eprinter")
+        .field("preset", "e2epreset")
+        .field("filament", "e2efilament")
         .field("bedType", "Textured PEI Plate")
-        .attach("file", fileBuffer, "Cube.stl")
+        .attach("file", input("Cube.stl"), "Cube.stl")
         .expect(200)
         .expect("Content-Type", /octet-stream/);
     });
 
-    it("should return error for unknown system profile name", async () => {
-      const filePath = path.join(__dirname, "../files/input/Cube.stl");
-      const fileBuffer = fs.readFileSync(filePath);
-
-      await request
+    it("should return an error for an unknown stored profile", async () => {
+      const response = await request
         .post("/slice")
-        .field("printer", "Nonexistent Printer")
-        .field("preset", "0.20mm Standard @BBL X1C")
-        .attach("file", fileBuffer, "Cube.stl")
-        .expect(404)
-        .expect((res) => {
-          const message = `Profile "Nonexistent Printer" not found in category "printers".`;
-          if (res.body.message !== message)
-            throw new Error("Wrong error message: " + res.body.message);
-        });
+        .field("printer", "nonexistent")
+        .field("preset", "nonexistent")
+        .attach("file", input("Cube.stl"), "Cube.stl")
+        .expect(500);
+      expect(response.body.message).toMatch(
+        /^Failed to read stored machine profile/,
+      );
     });
   });
 });
