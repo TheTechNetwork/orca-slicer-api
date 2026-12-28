@@ -109,6 +109,13 @@
         "major"
       ],
       "automerge": true
+    },
+    {
+      "description": "npm overrides: bump the override's range in package.json instead of updating only the lock. A lock-only update makes Renovate run 'npm install <pkg>@<ver>', which npm rejects with EOVERRIDE ('conflicts with direct dependency'), as on bambuddy#92. Same rule as bambuddy.",
+      "matchDepTypes": [
+        "overrides"
+      ],
+      "rangeStrategy": "bump"
     }
   ]
 }
